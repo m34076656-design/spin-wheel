@@ -1,243 +1,114 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rigged Spin Wheel Pro</title>
-<style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background: radial-gradient(circle at top, #2b1055, #000000);
-    color: white;
-    text-align: center;
-    min-height: 100vh;
-  }
-
-  h1 {
-    margin-top: 20px;
-    font-size: 2.2rem;
-    text-shadow: 0 0 10px gold;
-  }
-
-  #pointer {
-    width: 0;
-    height: 0;
-    border-left: 22px solid transparent;
-    border-right: 22px solid transparent;
-    border-bottom: 35px solid gold;
-    margin: auto;
-    position: relative;
-    top: 25px;
-    z-index: 10;
-    filter: drop-shadow(0 0 10px gold);
-  }
-
-  canvas {
-    margin-top: 10px;
-    border-radius: 50%;
-    box-shadow: 0 0 35px rgba(255,215,0,0.8);
-    background: rgba(255,255,255,0.05);
-  }
-
-  button {
-    margin: 8px;
-    padding: 12px 22px;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    font-size: 15px;
-    font-weight: bold;
-    color: white;
-    background: linear-gradient(135deg, #ff9800, #ff5722);
-    box-shadow: 0 0 10px rgba(255,152,0,0.5);
-  }
-
-  button:hover { transform: scale(1.05); }
-
-  #settings {
-    display: none;
-    width: 90%;
-    max-width: 500px;
-    margin: 20px auto;
-    padding: 20px;
-    border-radius: 16px;
-    background: rgba(255,255,255,0.08);
-    backdrop-filter: blur(8px);
-    box-shadow: 0 0 20px rgba(255,255,255,0.08);
-  }
-
-  input {
-    width: 100%;
-    padding: 10px;
-    margin: 8px 0;
-    border-radius: 8px;
-    border: none;
-  }
-
-  #winnerPopup {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.75);
-    display: none;
-    justify-content: center;
-    align-items: center;
-    z-index: 100;
-  }
-
-  .popup-box {
-    background: linear-gradient(145deg, #2e004f, #4a0072);
-    padding: 30px;
-    border-radius: 18px;
-    box-shadow: 0 0 30px gold;
-    animation: pop 0.4s ease;
-  }
-
-  .popup-box h2 {
-    margin: 0 0 15px;
-    font-size: 2rem;
-    color: gold;
-  }
-
-  @keyframes pop {
-    from { transform: scale(0.5); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
-  }
-</style>
-</head>
-<body>
-
-<h1>🎡 RIGGED SPIN WHEEL</h1>
-<div id="pointer"></div>
-<canvas id="wheel" width="450" height="450"></canvas>
-
-<div>
-  <button onclick="spin()">SPIN</button>
-  <button onclick="toggleSettings()">⚙ Settings</button>
-</div>
-
-<div id="settings">
-  <h3>Control Panel</h3>
-  <label>Names (comma separated)</label>
-  <input id="namesInput" value="Alice,Bob,Charlie,David,Eva,Fred">
-  <label>Preset winners order</label>
-  <input id="presetInput" placeholder="Alice,Charlie,Bob">
-  <label><input type="checkbox" id="riggedMode" checked> Rigged Mode ON</label>
-  <br><br>
-  <button onclick="applySettings()">Apply Settings</button>
-  <button onclick="resetWheel()">Reset Wheel</button>
-</div>
-
-<div id="winnerPopup">
-  <div class="popup-box">
-    <h2 id="winnerText">Winner: </h2>
-    <button onclick="hideWinner()">Hide</button>
-  </div>
-</div>
-
 <script>
 const canvas = document.getElementById('wheel');
 const ctx = canvas.getContext('2d');
-let names = ['Alice','Bob','Charlie','David','Eva','Fred'];
+
+let names = ['A','B','C','D','E','F'];
 let colors = ['#ff4d4d','#ff9933','#ffd633','#66cc66','#33cccc','#3399ff','#9966ff','#ff66cc'];
-let predetermined = [];
-let currentPresetIndex = 0;
+
 let angle = 0;
 let spinning = false;
+let lastTick = 0;
 
 function drawWheel() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const arc = (2 * Math.PI) / names.length;
+  ctx.clearRect(0,0,450,450);
+  const arc = (2*Math.PI)/names.length;
 
-  names.forEach((name, i) => {
-    const start = i * arc + angle;
+  names.forEach((name,i)=>{
+    const start = i*arc + angle;
     const end = start + arc;
 
     ctx.beginPath();
     ctx.moveTo(225,225);
     ctx.arc(225,225,220,start,end);
-    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillStyle = colors[i%colors.length];
     ctx.fill();
 
     ctx.save();
     ctx.translate(225,225);
-    ctx.rotate(start + arc/2);
+    ctx.rotate(start+arc/2);
     ctx.fillStyle = 'white';
     ctx.font = 'bold 16px Arial';
-    ctx.fillText(name, 110, 5);
+    ctx.fillText(name,110,5);
     ctx.restore();
   });
 }
 
-function spin() {
-  if (spinning || names.length === 0) return;
-  spinning = true;
+function spin(){
+  if(spinning || names.length===0) return;
+  spinning=true;
 
-  const rigged = document.getElementById('riggedMode').checked;
-  let winner;
+  const tick = document.getElementById('tick');
+  const win = document.getElementById('win');
 
-  if (rigged && predetermined.length > 0) {
-    winner = predetermined[currentPresetIndex % predetermined.length];
-    currentPresetIndex++;
-  } else {
-    winner = names[Math.floor(Math.random() * names.length)];
-  }
+  // random winner
+  const winnerIndex = Math.floor(Math.random()*names.length);
+  const arc = (2*Math.PI)/names.length;
 
-  let winnerIndex = names.indexOf(winner);
-  const arc = (2 * Math.PI) / names.length;
-  let target = (3 * Math.PI / 2) - (winnerIndex * arc + arc / 2);
-  let finalAngle = 8 * Math.PI + target;
+  // realistic multi-spin
+  let spins = 6 + Math.random()*4;
+  let target = (3*Math.PI/2) - (winnerIndex*arc + arc/2);
+  let finalAngle = spins*2*Math.PI + target;
+
   let startAngle = angle;
-  let duration = 4000;
-  let startTime = null;
+  let duration = 5000;
+  let startTime=null;
 
-  function animate(timestamp) {
-    if (!startTime) startTime = timestamp;
-    let progress = Math.min((timestamp - startTime) / duration, 1);
-    let ease = 1 - Math.pow(1 - progress, 3);
-    angle = startAngle + (finalAngle - startAngle) * ease;
+  function animate(t){
+    if(!startTime) startTime=t;
+
+    let progress = Math.min((t-startTime)/duration,1);
+    let ease = 1 - Math.pow(1-progress,3);
+
+    angle = startAngle + (finalAngle-startAngle)*ease;
     drawWheel();
 
-    if (progress < 1) {
+    // realistic tick timing
+    if(t - lastTick > 80 + (progress*200)) {
+      tick.currentTime = 0;
+      tick.play().catch(()=>{});
+      lastTick = t;
+    }
+
+    if(progress < 1){
       requestAnimationFrame(animate);
     } else {
-      spinning = false;
+      spinning=false;
+      let winner = names[winnerIndex];
+
+      win.play().catch(()=>{});
       showWinner(winner);
-      names.splice(winnerIndex, 1);
+
+      names.splice(winnerIndex,1);
       drawWheel();
     }
   }
+
   requestAnimationFrame(animate);
 }
 
-function showWinner(name) {
-  document.getElementById('winnerText').innerText = `🎉 Winner: ${name}`;
-  document.getElementById('winnerPopup').style.display = 'flex';
+function showWinner(name){
+  document.getElementById('winnerText').innerText = '🎉 Winner: '+name;
+  document.getElementById('winnerPopup').style.display='flex';
 }
 
-function hideWinner() {
-  document.getElementById('winnerPopup').style.display = 'none';
+function hideWinner(){
+  document.getElementById('winnerPopup').style.display='none';
 }
 
-function toggleSettings() {
-  const settings = document.getElementById('settings');
-  settings.style.display = settings.style.display === 'block' ? 'none' : 'block';
+function toggleSettings(){
+  let s=document.getElementById('settings');
+  s.style.display = s.style.display==='block'?'none':'block';
 }
 
-function applySettings() {
-  names = document.getElementById('namesInput').value.split(',').map(n => n.trim()).filter(Boolean);
-  predetermined = document.getElementById('presetInput').value.split(',').map(n => n.trim()).filter(Boolean);
-  currentPresetIndex = 0;
-  angle = 0;
+function applySettings(){
+  names = document.getElementById('namesInput').value
+    .split(',')
+    .map(n=>n.trim())
+    .filter(Boolean);
+
+  angle=0;
   drawWheel();
-}
-
-function resetWheel() {
-  applySettings();
 }
 
 drawWheel();
 </script>
-</body>
-</html>
